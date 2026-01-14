@@ -1,0 +1,2 @@
+# Exact versions of every package, all released before 2026
+python-dotenv==1.2.1
