@@ -1,2 +1,4 @@
 -c constraints.txt
 python-dotenv==1.2.1
+pypdfium2==5.2.0
+unstructured==0.18.24

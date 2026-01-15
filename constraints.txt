@@ -1,2 +1,54 @@
 # Exact versions of every package, all released before 2026
+aiofiles==25.1.0
+annotated-types==0.7.0
+anyio==4.12.0
+backoff==2.2.1
+beautifulsoup4==4.14.3
+certifi==2025.11.12
+cffi==2.0.0 ; platform_python_implementation != 'PyPy'
+charset-normalizer==3.4.4
+click==8.3.1
+colorama==0.4.6 ; sys_platform == 'win32'
+cryptography==46.0.3
+dataclasses-json==0.6.7
+emoji==2.15.0
+filetype==1.2.0
+h11==0.16.0
+html5lib==1.1
+httpcore==1.0.9
+httpx==0.28.1
+idna==3.11
+joblib==1.5.3
+langdetect==1.0.9
+lxml==6.0.2
+marshmallow==3.26.2
+mypy-extensions==1.1.0
+nltk==3.9.2
+numpy==2.3.5
+olefile==0.47
+packaging==25.0
+psutil==7.2.1
+pycparser==2.23 ; implementation_name != 'PyPy' and platform_python_implementation != 'PyPy'
+pydantic==2.12.5
+pydantic-core==2.41.5
+pypdf==6.5.0
+pypdfium2==5.2.0
 python-dotenv==1.2.1
+python-iso639==2025.11.16
+python-magic==0.4.27
+python-oxmsg==0.0.2
+rapidfuzz==3.14.3
+regex==2025.11.3
+requests==2.32.5
+requests-toolbelt==1.0.0
+six==1.17.0
+soupsieve==2.8.1
+tqdm==4.67.1
+typing-extensions==4.15.0
+typing-inspect==0.9.0
+typing-inspection==0.4.2
+unstructured==0.18.24
+unstructured-client==0.42.6
+urllib3==2.6.2
+webencodings==0.5.1
+wrapt==2.0.1
