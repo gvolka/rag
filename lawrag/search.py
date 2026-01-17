@@ -1,22 +1,63 @@
-"""Find the passages that best match a question."""
-from dataclasses import dataclass
+"""Find the passages that best match a question.
+
+dense   similar meaning
+bm25    same words
+hybrid  both lists merged
+"""
+from collections import defaultdict
+from dataclasses import dataclass, field
+
+from qdrant_client import models
 
 from .chunks import Chunk
 from .errors import IndexMissing
-from .index import COLLECTION, dense_model, to_chunk
+from .index import COLLECTION, bm25_model, dense_model, to_chunk
 
-KEEP = 8
+MODES = ("dense", "bm25", "hybrid")
+CANDIDATES = 30  # taken from each list before merging
+KEEP = 8  # passages passed on to Claude
+RRF_K = 60  # the usual constant, softens the gap between the top ranks
 
 
 @dataclass
 class Hit:
     chunk: Chunk
     score: float
+    ranks: dict = field(default_factory=dict)  # position in each list, such as {"dense": 3, "bm25": 1}
 
 
-def search(client, question, keep=KEEP):
+def only(doc_type=None, doc_id=None):
+    wanted = {"type": doc_type, "doc_id": doc_id}
+    must = [models.FieldCondition(key=k, match=models.MatchValue(value=v)) for k, v in wanted.items() if v]
+    return models.Filter(must=must) if must else None
+
+
+def fuse(lists):
+    """Reciprocal rank fusion. Uses positions, since dense and BM25 scores can't be compared."""
+    scores = defaultdict(float)
+    for ids in lists:
+        for rank, point_id in enumerate(ids, 1):
+            scores[point_id] += 1 / (RRF_K + rank)
+    return sorted(scores.items(), key=lambda item: -item[1])
+
+
+def search(client, question, mode="hybrid", keep=KEEP, doc_type=None, doc_id=None):
     if not client.collection_exists(COLLECTION):
         raise IndexMissing("nothing indexed yet, run: python -m lawrag ingest")
-    vector = next(iter(dense_model().query_embed(question))).tolist()
-    found = client.query_points(COLLECTION, query=vector, using="dense", limit=keep).points
-    return [Hit(to_chunk(p), p.score) for p in found]
+    vectors = {}
+    if mode != "bm25":
+        vectors["dense"] = next(iter(dense_model().query_embed(question))).tolist()
+    if mode != "dense":
+        vectors["bm25"] = models.SparseVector(**next(iter(bm25_model().query_embed(question))).as_object())
+    chosen = only(doc_type, doc_id)
+    found = {
+        name: client.query_points(COLLECTION, query=vector, using=name, limit=CANDIDATES, query_filter=chosen).points
+        for name, vector in vectors.items()
+    }
+    points = {p.id: p for hits in found.values() for p in hits}
+    ranks = defaultdict(dict)
+    for name, hits in found.items():
+        for rank, p in enumerate(hits, 1):
+            ranks[p.id][name] = rank
+    merged = fuse([[p.id for p in hits] for hits in found.values()])
+    return [Hit(to_chunk(points[i]), score, ranks[i]) for i, score in merged][:keep]

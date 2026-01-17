@@ -30,19 +30,24 @@ def cmd_ingest(args):
     print("Done.")
 
 
+def filters(args):
+    return {"doc_type": args.type, "doc_id": args.document}
+
+
 def cmd_search(args):
     from . import index, search
     with index.connect() as client:
-        for rank, hit in enumerate(search.search(client, args.question), 1):
+        for rank, hit in enumerate(search.search(client, args.question, args.mode, **filters(args)), 1):
             chunk = hit.chunk
-            print(f"{rank}. {chunk.title}, p. {chunk.page} · {chunk.section} ({hit.score:.3f})")
+            ranks = ", ".join(f"{name} #{position}" for name, position in hit.ranks.items())
+            print(f"{rank}. {chunk.title}, p. {chunk.page} · {chunk.section} ({ranks})")
             print(f"   {chunk.text[:160]!r}")
 
 
 def cmd_ask(args):
     from . import answer, index, search
     with index.connect() as client:
-        hits = search.search(client, args.question)
+        hits = search.search(client, args.question, args.mode, **filters(args))
     result = None
     for kind, value in answer.stream(args.question, hits):
         if kind == "text":
@@ -80,6 +85,12 @@ def build_parser():
     ask = commands.add_parser("ask", help="answer a question, with sources")
     ask.add_argument("question")
     ask.set_defaults(run=cmd_ask)
+
+    for command in (search, ask):
+        command.add_argument("--mode", choices=("dense", "bm25", "hybrid"), default="hybrid")
+        command.add_argument("--type", choices=("contract", "opinion"), help="search only this kind of document")
+        command.add_argument("--document", choices=[d["id"] for d in config.sources()], metavar="ID",
+                             help="search only this document, see: chunks")
     return parser
 
 
