@@ -3,6 +3,7 @@
 dense   similar meaning
 bm25    same words
 hybrid  both lists merged
+rerank  hybrid, then a slower model re-reads the candidates and sorts them again
 """
 from collections import defaultdict
 from dataclasses import dataclass, field
@@ -11,9 +12,9 @@ from qdrant_client import models
 
 from .chunks import Chunk
 from .errors import IndexMissing
-from .index import COLLECTION, bm25_model, dense_model, to_chunk
+from .index import COLLECTION, bm25_model, dense_model, rerank_model, to_chunk
 
-MODES = ("dense", "bm25", "hybrid")
+MODES = ("dense", "bm25", "hybrid", "rerank")
 CANDIDATES = 30  # taken from each list before merging
 KEEP = 8  # passages passed on to Claude
 RRF_K = 60  # the usual constant, softens the gap between the top ranks
@@ -41,7 +42,7 @@ def fuse(lists):
     return sorted(scores.items(), key=lambda item: -item[1])
 
 
-def search(client, question, mode="hybrid", keep=KEEP, doc_type=None, doc_id=None):
+def search(client, question, mode="rerank", keep=KEEP, doc_type=None, doc_id=None):
     if not client.collection_exists(COLLECTION):
         raise IndexMissing("nothing indexed yet, run: python -m lawrag ingest")
     vectors = {}
@@ -60,4 +61,17 @@ def search(client, question, mode="hybrid", keep=KEEP, doc_type=None, doc_id=Non
         for rank, p in enumerate(hits, 1):
             ranks[p.id][name] = rank
     merged = fuse([[p.id for p in hits] for hits in found.values()])
-    return [Hit(to_chunk(points[i]), score, ranks[i]) for i, score in merged][:keep]
+    hits = [Hit(to_chunk(points[i]), score, ranks[i]) for i, score in merged]
+    if mode == "rerank":
+        hits = rerank(question, hits[:CANDIDATES])
+    return hits[:keep]
+
+
+def rerank(question, hits):
+    if not hits:
+        return []
+    scores = rerank_model().rerank(question, [hit.chunk.search_text for hit in hits])
+    for position, (hit, score) in enumerate(zip(hits, scores), 1):
+        hit.ranks["hybrid"] = position
+        hit.score = float(score)
+    return sorted(hits, key=lambda hit: -hit.score)

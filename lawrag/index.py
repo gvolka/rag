@@ -7,6 +7,7 @@ from functools import cache
 os.environ.setdefault("HF_HUB_DISABLE_SYMLINKS_WARNING", "1")
 
 from fastembed import SparseTextEmbedding, TextEmbedding
+from fastembed.rerank.cross_encoder import TextCrossEncoder
 from qdrant_client import QdrantClient, models
 
 from . import config
@@ -16,6 +17,7 @@ from .errors import IndexMissing
 COLLECTION = "legal"
 DENSE_MODEL = "BAAI/bge-base-en-v1.5"  # finds similar meaning
 BM25_MODEL = "Qdrant/bm25"  # finds the same words
+RERANK_MODEL = "Xenova/ms-marco-MiniLM-L-12-v2"  # reads question and passage together
 FIELDS = ("doc_id", "title", "type", "number", "section", "page", "blocks")
 
 
@@ -27,6 +29,11 @@ def dense_model():
 @cache
 def bm25_model():
     return SparseTextEmbedding(BM25_MODEL, cache_dir=str(config.DATA / "models"))
+
+
+@cache
+def rerank_model():
+    return TextCrossEncoder(RERANK_MODEL, cache_dir=str(config.DATA / "models"))
 
 
 @contextmanager

@@ -32,6 +32,12 @@ class FakeSparse:
         return self.embed([text])
 
 
+class FakeReranker:
+    """Likes passages that mention New York."""
+    def rerank(self, question, texts):
+        return [float("new york" in text.lower()) for text in texts]
+
+
 def chunk(doc_id, number, text, type="contract"):
     return Chunk(doc_id, doc_id.title(), type, number, "", 1, [{"text": text, "page": 1}])
 
@@ -51,6 +57,9 @@ class SearchTests(unittest.TestCase):
                 patch = mock.patch.object(module, name, fake)
                 patch.start()
                 self.addCleanup(patch.stop)
+        patch = mock.patch.object(search, "rerank_model", FakeReranker)
+        patch.start()
+        self.addCleanup(patch.stop)
         self.client = QdrantClient(":memory:")
         self.addCleanup(self.client.close)
 
@@ -59,13 +68,19 @@ class SearchTests(unittest.TestCase):
 
     def test_every_mode_finds_the_right_chunk(self):
         index.build(self.client, CHUNKS)
-        for mode in search.MODES:
+        for mode in ("dense", "bm25", "hybrid"):
             with self.subTest(mode):
                 self.assertEqual(self.find("netgear california", mode=mode)[0].chunk, CHUNKS[0])
 
     def test_hybrid_reports_both_positions(self):
         index.build(self.client, CHUNKS)
         self.assertEqual(self.find("netgear california", mode="hybrid")[0].ranks, {"dense": 1, "bm25": 1})
+
+    def test_reranking_changes_the_order(self):
+        index.build(self.client, CHUNKS)
+        top = self.find("netgear california", mode="rerank")[0]
+        self.assertEqual(top.chunk, CHUNKS[2])
+        self.assertGreater(top.ranks["hybrid"], 1)
 
     def test_filters(self):
         index.build(self.client, CHUNKS)

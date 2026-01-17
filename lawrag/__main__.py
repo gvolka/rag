@@ -87,7 +87,7 @@ def build_parser():
     ask.set_defaults(run=cmd_ask)
 
     for command in (search, ask):
-        command.add_argument("--mode", choices=("dense", "bm25", "hybrid"), default="hybrid")
+        command.add_argument("--mode", choices=("dense", "bm25", "hybrid", "rerank"), default="rerank")
         command.add_argument("--type", choices=("contract", "opinion"), help="search only this kind of document")
         command.add_argument("--document", choices=[d["id"] for d in config.sources()], metavar="ID",
                              help="search only this document, see: chunks")
