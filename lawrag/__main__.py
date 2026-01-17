@@ -64,6 +64,13 @@ def cmd_ask(args):
         print(f"    {cited['text'][:200]}")
 
 
+def cmd_eval(args):
+    from evals import questions, retrieval
+    from . import index
+    with index.connect() as client:
+        retrieval.report(retrieval.compare(client, questions.load()))
+
+
 def build_parser():
     parser = argparse.ArgumentParser(prog="lawrag", description="Ask questions about a law firm's documents.")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -86,8 +93,11 @@ def build_parser():
     ask.add_argument("question")
     ask.set_defaults(run=cmd_ask)
 
+    evaluate = commands.add_parser("eval", help="measure how well search and answers work")
+    evaluate.set_defaults(run=cmd_eval)
+
     for command in (search, ask):
-        command.add_argument("--mode", choices=("dense", "bm25", "hybrid", "rerank"), default="rerank")
+        command.add_argument("--mode", choices=("dense", "bm25", "hybrid", "dense+rerank", "rerank"), default="rerank")
         command.add_argument("--type", choices=("contract", "opinion"), help="search only this kind of document")
         command.add_argument("--document", choices=[d["id"] for d in config.sources()], metavar="ID",
                              help="search only this document, see: chunks")

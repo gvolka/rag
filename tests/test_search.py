@@ -80,7 +80,7 @@ class SearchTests(unittest.TestCase):
         index.build(self.client, CHUNKS)
         top = self.find("netgear california", mode="rerank")[0]
         self.assertEqual(top.chunk, CHUNKS[2])
-        self.assertGreater(top.ranks["hybrid"], 1)
+        self.assertGreater(top.ranks["merged"], 1)
 
     def test_filters(self):
         index.build(self.client, CHUNKS)
