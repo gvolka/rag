@@ -5,4 +5,8 @@ class IndexMissing(Exception):
     """Nothing has been indexed yet, or another process has the index open."""
 
 
-KNOWN_ERRORS = (IndexMissing,)
+class AnswerError(Exception):
+    """Claude could not answer."""
+
+
+KNOWN_ERRORS = (IndexMissing, AnswerError)

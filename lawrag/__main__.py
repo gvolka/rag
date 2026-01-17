@@ -39,6 +39,26 @@ def cmd_search(args):
             print(f"   {chunk.text[:160]!r}")
 
 
+def cmd_ask(args):
+    from . import answer, index, search
+    with index.connect() as client:
+        hits = search.search(client, args.question)
+    result = None
+    for kind, value in answer.stream(args.question, hits):
+        if kind == "text":
+            print(value, end="", flush=True)
+        elif kind == "citation":
+            print(f"[{value['number']}]", end="", flush=True)
+        else:
+            result = value
+    print("\n")
+    if result.truncated:
+        print("(cut off at the length limit)\n")
+    for cited in result.citations:
+        print(f"[{cited['number']}] {cited['title']}, p. {cited['page']} · {cited['section']}")
+        print(f"    {cited['text'][:200]}")
+
+
 def build_parser():
     parser = argparse.ArgumentParser(prog="lawrag", description="Ask questions about a law firm's documents.")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -56,6 +76,10 @@ def build_parser():
     search = commands.add_parser("search", help="show the passages found for a question, without Claude")
     search.add_argument("question")
     search.set_defaults(run=cmd_search)
+
+    ask = commands.add_parser("ask", help="answer a question, with sources")
+    ask.add_argument("question")
+    ask.set_defaults(run=cmd_ask)
     return parser
 
 
