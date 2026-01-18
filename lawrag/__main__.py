@@ -64,6 +64,15 @@ def cmd_ask(args):
         print(f"    {cited['text'][:200]}")
 
 
+def cmd_serve(args):
+    import uvicorn
+    from . import index
+    from .server import app
+    with index.connect() as client:
+        index.require(client)  # say so now, not after the first question
+    uvicorn.run(app, host="127.0.0.1", port=args.port)
+
+
 def cmd_eval(args):
     from evals import questions, retrieval
     from . import index
@@ -96,6 +105,10 @@ def build_parser():
     ask = commands.add_parser("ask", help="answer a question, with sources")
     ask.add_argument("question")
     ask.set_defaults(run=cmd_ask)
+
+    serve = commands.add_parser("serve", help="open the web app on this computer")
+    serve.add_argument("--port", type=int, default=8000)
+    serve.set_defaults(run=cmd_serve)
 
     evaluate = commands.add_parser("eval", help="measure how well search and answers work")
     evaluate.add_argument("--answers", action="store_true",

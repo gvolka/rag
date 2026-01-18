@@ -77,5 +77,10 @@ def build(client, chunks):
     ])
 
 
+def require(client):
+    if not client.collection_exists(COLLECTION):
+        raise IndexMissing("nothing indexed yet, run: python -m lawrag ingest")
+
+
 def to_chunk(point):
     return Chunk(**{name: point.payload[name] for name in FIELDS})

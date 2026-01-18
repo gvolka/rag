@@ -12,8 +12,7 @@ from dataclasses import dataclass, field
 from qdrant_client import models
 
 from .chunks import Chunk
-from .errors import IndexMissing
-from .index import COLLECTION, bm25_model, dense_model, rerank_model, to_chunk
+from .index import COLLECTION, bm25_model, dense_model, require, rerank_model, to_chunk
 
 MODES = ("dense", "bm25", "hybrid", "dense+rerank", "rerank")
 CANDIDATES = 30  # taken from each list before merging
@@ -44,8 +43,7 @@ def fuse(lists):
 
 
 def search(client, question, mode="rerank", keep=KEEP, doc_type=None, doc_id=None):
-    if not client.collection_exists(COLLECTION):
-        raise IndexMissing("nothing indexed yet, run: python -m lawrag ingest")
+    require(client)
     vectors = {}
     if mode != "bm25":
         vectors["dense"] = next(iter(dense_model().query_embed(question))).tolist()
