@@ -25,16 +25,25 @@ def reply_events(blocks, stop_reason="end_turn"):
 
 
 class FakeClaude:
-    def __init__(self, blocks=(), stop_reason="end_turn", status=200):
+    def __init__(self, blocks=(), stop_reason="end_turn", status=200, judge=None):
         self.requests = []
         fake = self
 
         class Handler(BaseHTTPRequestHandler):
             def do_POST(self):
-                fake.requests.append(json.loads(self.rfile.read(int(self.headers["Content-Length"]))))
+                sent = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+                fake.requests.append(sent)
                 self.send_response(status)
                 if status != 200:
                     body = b'{"type": "error", "error": {"type": "api_error", "message": "fake failure"}}'
+                    self.send_header("Content-Type", "application/json")
+                elif not sent.get("stream"):  # the Ragas judge asks for a tool call in one piece
+                    body = json.dumps({
+                        "id": "msg_1", "type": "message", "role": "assistant", "model": sent["model"],
+                        "content": [{"type": "tool_use", "id": "toolu_1", "name": sent["tools"][0]["name"],
+                                     "input": judge(sent)}],
+                        "stop_reason": "tool_use", "stop_sequence": None,
+                        "usage": {"input_tokens": 1, "output_tokens": 1}}).encode()
                     self.send_header("Content-Type", "application/json")
                 else:
                     body = "".join(f"event: {e['type']}\ndata: {json.dumps(e)}\n\n"

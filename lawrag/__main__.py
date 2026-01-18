@@ -68,7 +68,11 @@ def cmd_eval(args):
     from evals import questions, retrieval
     from . import index
     with index.connect() as client:
-        retrieval.report(retrieval.compare(client, questions.load()))
+        if args.answers:
+            from evals import answers
+            answers.report(answers.evaluate(client, questions.load()))
+        else:
+            retrieval.report(retrieval.compare(client, questions.load()))
 
 
 def build_parser():
@@ -94,6 +98,8 @@ def build_parser():
     ask.set_defaults(run=cmd_ask)
 
     evaluate = commands.add_parser("eval", help="measure how well search and answers work")
+    evaluate.add_argument("--answers", action="store_true",
+                          help="grade Claude's answers with Ragas, instead of comparing search modes (needs a key)")
     evaluate.set_defaults(run=cmd_eval)
 
     for command in (search, ask):
