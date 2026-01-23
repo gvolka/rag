@@ -27,6 +27,10 @@ def find_answer(client, asked):
     return result
 
 
+def source(cited):
+    return f"That is from {cited['title'].replace(' / ', ' and ')}, page {cited['page']}."
+
+
 async def from_twilio(request: Request):
     """The form Twilio sent. Its signature is checked first, so nobody else can use the line."""
     phone = config.phone()
@@ -55,4 +59,6 @@ def question(request: Request, form: dict = Depends(from_twilio)):
     reply = VoiceResponse()
     result = find_answer(request.app.state.index, form.get("SpeechResult", ""))
     reply.say(result.text)
+    if result.citations:
+        reply.say(source(result.citations[0]))
     return listen(reply, "Is there anything else?")

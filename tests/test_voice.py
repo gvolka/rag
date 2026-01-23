@@ -60,4 +60,5 @@ class VoiceTests(unittest.TestCase):
         said = self.ask(fake)
         self.assertIn("phone call", fake.requests[0]["system"])
         self.assertIn("New York law applies.", said)
+        self.assertIn("That is from Calm and XpresSpa, page 16.", said)
         self.assertIn("anything else", said)
