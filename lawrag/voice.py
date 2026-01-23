@@ -10,6 +10,16 @@ from . import config
 GREETING = "Hello, you've reached the automated document assistant. I can't give legal advice."
 
 
+def twiml(reply):
+    return Response(str(reply), media_type="text/xml")
+
+
+def listen(reply, prompt):
+    """Ask something and send what the caller says to /voice/question."""
+    reply.gather(input="speech", action="/voice/question", speech_timeout="auto", language="en-US").say(prompt)
+    return twiml(reply)
+
+
 async def from_twilio(request: Request):
     """The form Twilio sent. Its signature is checked first, so nobody else can use the line."""
     phone = config.phone()
@@ -26,12 +36,15 @@ async def from_twilio(request: Request):
 router = APIRouter(dependencies=[Depends(from_twilio)])
 
 
-def twiml(reply):
-    return Response(str(reply), media_type="text/xml")
-
-
 @router.post("/voice")
 def start():
     reply = VoiceResponse()
     reply.say(GREETING)
+    return listen(reply, "What would you like to know?")
+
+
+@router.post("/voice/question")
+def question(form: dict = Depends(from_twilio)):
+    reply = VoiceResponse()
+    reply.say(f"You asked: {form.get('SpeechResult', '')}")
     return twiml(reply)

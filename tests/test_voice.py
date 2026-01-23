@@ -28,7 +28,9 @@ class VoiceTests(unittest.TestCase):
         return self.http.post(path, data=form, headers={"X-Twilio-Signature": signature, "Host": "phone.example"})
 
     def test_greets_the_caller(self):
-        self.assertIn("automated", self.post("/voice").text)
+        said = self.post("/voice").text
+        self.assertIn("automated", said)
+        self.assertIn('action="/voice/question"', said)
 
     def test_only_twilio_can_call(self):
         self.assertEqual(self.post("/voice", token="wrong").status_code, 403)
