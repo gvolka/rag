@@ -10,7 +10,7 @@ from fastapi.responses import FileResponse, StreamingResponse
 from pydantic import BaseModel, Field
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from . import answer, config, index, search
+from . import answer, config, index, search, voice
 from .errors import KNOWN_ERRORS
 
 PAGE = Path(__file__).with_name("static") / "index.html"
@@ -32,6 +32,7 @@ async def lifespan(app):
 
 app = FastAPI(title="lawrag", lifespan=lifespan)
 app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", "testserver"])
+app.include_router(voice.router)
 
 
 @app.get("/")
