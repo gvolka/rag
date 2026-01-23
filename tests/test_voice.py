@@ -56,6 +56,8 @@ class VoiceTests(unittest.TestCase):
                 self.assertEqual(self.http.get(path, headers={"Host": "phone.example"}).status_code, 400)
 
     def test_answers_a_question(self):
-        said = self.ask(FakeClaude([("New York law applies.", [(0, 0, 1)])]))
+        fake = FakeClaude([("New York law applies.", [(0, 0, 1)])])
+        said = self.ask(fake)
+        self.assertIn("phone call", fake.requests[0]["system"])
         self.assertIn("New York law applies.", said)
         self.assertIn("anything else", said)

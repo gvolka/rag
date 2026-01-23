@@ -23,7 +23,7 @@ def listen(reply, prompt):
 def find_answer(client, asked):
     with search.one_at_a_time:
         hits = search.search(client, asked)
-    *_, (_, result) = answer.stream(asked, hits)
+    *_, (_, result) = answer.stream(asked, hits, spoken=True)
     return result
 
 
