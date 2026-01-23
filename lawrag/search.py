@@ -6,6 +6,7 @@ hybrid        both lists merged
 rerank        hybrid, then a slower model re-reads the candidates and sorts them again
 dense+rerank  the same without bm25, to show what bm25 adds
 """
+import threading
 from collections import defaultdict
 from dataclasses import dataclass, field
 
@@ -18,6 +19,7 @@ MODES = ("dense", "bm25", "hybrid", "dense+rerank", "rerank")
 CANDIDATES = 30  # taken from each list before merging
 KEEP = 8  # passages passed on to Claude
 RRF_K = 60  # the usual constant, softens the gap between the top ranks
+one_at_a_time = threading.Lock()  # the local index handles one search at a time
 
 
 @dataclass

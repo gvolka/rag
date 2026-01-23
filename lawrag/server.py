@@ -1,6 +1,5 @@
 """The web app, for this computer only, and the phone line, which Twilio reaches from outside."""
 import json
-import threading
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Literal
@@ -14,7 +13,6 @@ from . import answer, config, index, search, voice
 from .errors import KNOWN_ERRORS
 
 PAGE = Path(__file__).with_name("static") / "index.html"
-searching = threading.Lock()  # the local index handles one search at a time
 
 
 class Question(BaseModel):
@@ -76,7 +74,7 @@ def events(body):
         return json.dumps({"kind": kind, "value": value}) + "\n"
 
     try:
-        with searching:
+        with search.one_at_a_time:
             hits = search.search(app.state.index, body.question, doc_type=body.type, doc_id=body.document)
         yield line("passages", [describe(hit) for hit in hits])
         for kind, value in answer.stream(body.question, hits):
