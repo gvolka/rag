@@ -22,9 +22,10 @@ class VoiceTests(unittest.TestCase):
         self.addCleanup(client.__exit__, None, None, None)
 
     def post(self, path, token="secret", **form):
+        """What Twilio sends, through the public address."""
         form = {"CallSid": "CA1", **form}
         signature = RequestValidator(token).compute_signature(URL + path, form)
-        return self.http.post(path, data=form, headers={"X-Twilio-Signature": signature})
+        return self.http.post(path, data=form, headers={"X-Twilio-Signature": signature, "Host": "phone.example"})
 
     def test_greets_the_caller(self):
         self.assertIn("automated", self.post("/voice").text)
@@ -36,3 +37,8 @@ class VoiceTests(unittest.TestCase):
     def test_off_until_it_is_set_up(self):
         with mock.patch.dict(os.environ, {"TWILIO_AUTH_TOKEN": ""}):
             self.assertEqual(self.post("/voice").status_code, 404)
+
+    def test_the_web_app_stays_private(self):
+        for path in ("/", "/api/documents", "/voicemail", "/docs"):
+            with self.subTest(path):
+                self.assertEqual(self.http.get(path, headers={"Host": "phone.example"}).status_code, 400)

@@ -1,4 +1,4 @@
-"""The web app. Runs on this computer only."""
+"""The web app, for this computer only, and the phone line, which Twilio reaches from outside."""
 import json
 import threading
 from contextlib import asynccontextmanager
@@ -30,8 +30,21 @@ async def lifespan(app):
         yield
 
 
+class LocalOnly:
+    """Refuse requests from outside, except to the phone line, which checks Twilio's signature itself."""
+
+    def __init__(self, app):
+        self.app = app
+        self.local = TrustedHostMiddleware(app, allowed_hosts=["localhost", "127.0.0.1", "testserver"])
+
+    async def __call__(self, scope, receive, send):
+        path = scope.get("path", "")
+        phone = path == "/voice" or path.startswith("/voice/")
+        await (self.app if phone else self.local)(scope, receive, send)
+
+
 app = FastAPI(title="lawrag", lifespan=lifespan)
-app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", "testserver"])
+app.add_middleware(LocalOnly)
 app.include_router(voice.router)
 
 
