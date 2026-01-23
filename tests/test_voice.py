@@ -1,23 +1,38 @@
 import contextlib
+import os
 import unittest
 from unittest import mock
 
 from fastapi.testclient import TestClient
+from twilio.request_validator import RequestValidator
 
 from lawrag import server
+
+URL = "https://phone.example"
 
 
 class VoiceTests(unittest.TestCase):
     def setUp(self):
-        patch = mock.patch.object(server.index, "connect", lambda: contextlib.nullcontext())
-        patch.start()
-        self.addCleanup(patch.stop)
+        for patch in (mock.patch.object(server.index, "connect", lambda: contextlib.nullcontext()),
+                      mock.patch.dict(os.environ, {"PUBLIC_URL": URL + "/", "TWILIO_AUTH_TOKEN": "secret"})):
+            patch.start()
+            self.addCleanup(patch.stop)
         client = TestClient(server.app)
         self.http = client.__enter__()
         self.addCleanup(client.__exit__, None, None, None)
 
-    def post(self, path, **form):
-        return self.http.post(path, data={"CallSid": "CA1", **form})
+    def post(self, path, token="secret", **form):
+        form = {"CallSid": "CA1", **form}
+        signature = RequestValidator(token).compute_signature(URL + path, form)
+        return self.http.post(path, data=form, headers={"X-Twilio-Signature": signature})
 
     def test_greets_the_caller(self):
         self.assertIn("automated", self.post("/voice").text)
+
+    def test_only_twilio_can_call(self):
+        self.assertEqual(self.post("/voice", token="wrong").status_code, 403)
+        self.assertEqual(self.http.post("/voice", data={"CallSid": "CA1"}).status_code, 403)
+
+    def test_off_until_it_is_set_up(self):
+        with mock.patch.dict(os.environ, {"TWILIO_AUTH_TOKEN": ""}):
+            self.assertEqual(self.post("/voice").status_code, 404)

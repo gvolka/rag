@@ -22,3 +22,10 @@ def sources():
     """The document list: id, title, type and where each one came from."""
     path = DOCUMENTS / "sources.json"
     return json.loads(path.read_text(encoding="utf-8")) if path.exists() else []
+
+
+def phone():
+    """(public address, Twilio token), or None when the phone line is off."""
+    url = os.environ.get("PUBLIC_URL", "").strip().rstrip("/")
+    token = os.environ.get("TWILIO_AUTH_TOKEN", "").strip()
+    return (url, token) if url and token else None
