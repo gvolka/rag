@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from twilio.request_validator import RequestValidator
 from twilio.twiml.voice_response import VoiceResponse
 
-from . import config
+from . import answer, config, search
 
 GREETING = "Hello, you've reached the automated document assistant. I can't give legal advice."
 
@@ -18,6 +18,13 @@ def listen(reply, prompt):
     """Ask something and send what the caller says to /voice/question."""
     reply.gather(input="speech", action="/voice/question", speech_timeout="auto", language="en-US").say(prompt)
     return twiml(reply)
+
+
+def find_answer(client, asked):
+    with search.one_at_a_time:
+        hits = search.search(client, asked)
+    *_, (_, result) = answer.stream(asked, hits)
+    return result
 
 
 async def from_twilio(request: Request):
@@ -44,7 +51,8 @@ def start():
 
 
 @router.post("/voice/question")
-def question(form: dict = Depends(from_twilio)):
+def question(request: Request, form: dict = Depends(from_twilio)):
     reply = VoiceResponse()
-    reply.say(f"You asked: {form.get('SpeechResult', '')}")
-    return twiml(reply)
+    result = find_answer(request.app.state.index, form.get("SpeechResult", ""))
+    reply.say(result.text)
+    return listen(reply, "Is there anything else?")

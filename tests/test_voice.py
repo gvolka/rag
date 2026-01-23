@@ -1,19 +1,25 @@
 import contextlib
 import os
 import unittest
+from types import SimpleNamespace
 from unittest import mock
 
 from fastapi.testclient import TestClient
 from twilio.request_validator import RequestValidator
 
-from lawrag import server
+from lawrag import answer, server
+from lawrag.chunks import Chunk
+from tests.fake_claude import FakeClaude
 
 URL = "https://phone.example"
+HITS = [SimpleNamespace(ranks={}, chunk=Chunk("calm", "Calm / XpresSpa", "contract", 0, "16. Law", 16, [
+    {"text": "New York law.", "page": 16}]))]
 
 
 class VoiceTests(unittest.TestCase):
     def setUp(self):
         for patch in (mock.patch.object(server.index, "connect", lambda: contextlib.nullcontext()),
+                      mock.patch.object(server.search, "search", return_value=HITS),
                       mock.patch.dict(os.environ, {"PUBLIC_URL": URL + "/", "TWILIO_AUTH_TOKEN": "secret"})):
             patch.start()
             self.addCleanup(patch.stop)
@@ -26,6 +32,10 @@ class VoiceTests(unittest.TestCase):
         form = {"CallSid": "CA1", **form}
         signature = RequestValidator(token).compute_signature(URL + path, form)
         return self.http.post(path, data=form, headers={"X-Twilio-Signature": signature, "Host": "phone.example"})
+
+    def ask(self, fake, question="Which law?"):
+        with fake, mock.patch.object(answer.anthropic, "Anthropic", return_value=fake.client):
+            return self.post("/voice/question", SpeechResult=question).text
 
     def test_greets_the_caller(self):
         said = self.post("/voice").text
@@ -44,3 +54,8 @@ class VoiceTests(unittest.TestCase):
         for path in ("/", "/api/documents", "/voicemail", "/docs"):
             with self.subTest(path):
                 self.assertEqual(self.http.get(path, headers={"Host": "phone.example"}).status_code, 400)
+
+    def test_answers_a_question(self):
+        said = self.ask(FakeClaude([("New York law applies.", [(0, 0, 1)])]))
+        self.assertIn("New York law applies.", said)
+        self.assertIn("anything else", said)
