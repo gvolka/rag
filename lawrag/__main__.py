@@ -70,6 +70,8 @@ def cmd_serve(args):
     from .server import app
     with index.connect() as client:
         index.require(client)  # say so now, not after the first question
+    if phone := config.phone():
+        print(f"Phone line on. Twilio should call {phone[0]}/voice")
     uvicorn.run(app, host="127.0.0.1", port=args.port)
 
 
