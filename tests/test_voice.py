@@ -43,6 +43,7 @@ class VoiceTests(unittest.TestCase):
         said = self.post("/voice").text
         self.assertIn("automated", said)
         self.assertIn('action="/voice/question"', said)
+        self.assertRegex(said, 'hints="[^"]*Calm')
 
     def test_only_twilio_can_call(self):
         self.assertEqual(self.post("/voice", token="wrong").status_code, 403)

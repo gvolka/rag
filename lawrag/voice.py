@@ -38,8 +38,10 @@ def twiml(reply):
 
 def listen(reply, prompt):
     """Ask something and send what the caller says to /voice/question."""
+    names = ", ".join(doc["title"].replace(" / ", " ") for doc in config.sources())
     for text in (prompt, "Sorry, I didn't hear anything. What would you like to know?"):
-        reply.gather(input="speech", action="/voice/question", speech_timeout="auto", language="en-US").say(text)
+        reply.gather(input="speech", action="/voice/question", speech_timeout="auto", language="en-US",
+                     hints=names).say(text)
     return goodbye(reply)
 
 
