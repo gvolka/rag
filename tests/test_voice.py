@@ -7,7 +7,7 @@ from unittest import mock
 from fastapi.testclient import TestClient
 from twilio.request_validator import RequestValidator
 
-from lawrag import answer, server
+from lawrag import answer, server, voice
 from lawrag.chunks import Chunk
 from tests.fake_claude import FakeClaude
 
@@ -23,6 +23,7 @@ class VoiceTests(unittest.TestCase):
                       mock.patch.dict(os.environ, {"PUBLIC_URL": URL + "/", "TWILIO_AUTH_TOKEN": "secret"})):
             patch.start()
             self.addCleanup(patch.stop)
+        self.addCleanup(voice.calls.clear)
         client = TestClient(server.app)
         self.http = client.__enter__()
         self.addCleanup(client.__exit__, None, None, None)
@@ -35,7 +36,8 @@ class VoiceTests(unittest.TestCase):
 
     def ask(self, fake, question="Which law?"):
         with fake, mock.patch.object(answer.anthropic, "Anthropic", return_value=fake.client):
-            return self.post("/voice/question", SpeechResult=question).text
+            self.assertIn("/voice/answer", self.post("/voice/question", SpeechResult=question).text)
+            return self.post("/voice/answer").text
 
     def test_greets_the_caller(self):
         said = self.post("/voice").text
@@ -62,3 +64,18 @@ class VoiceTests(unittest.TestCase):
         self.assertIn("New York law applies.", said)
         self.assertIn("That is from Calm and XpresSpa, page 16.", said)
         self.assertIn("anything else", said)
+
+    def test_slow_answers_keep_the_call_open(self):
+        voice.calls["CA1"] = voice.Call(job=voice.Future())
+        with mock.patch.object(voice, "WAIT", 0):
+            said = [self.post("/voice/answer").text for _ in range(voice.MAX_WAITS)]
+        self.assertIn("/voice/answer", said[0])
+        self.assertIn("too long", said[-1])
+
+    def test_unknown_call_is_asked_again(self):
+        self.assertIn("say it again", self.post("/voice/answer").text)
+
+    def test_old_calls_are_forgotten(self):
+        voice.calls["old"] = voice.Call(started=voice.time.monotonic() - voice.KEEP_CALLS - 1)
+        self.post("/voice")
+        self.assertNotIn("old", voice.calls)

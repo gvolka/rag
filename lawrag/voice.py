@@ -1,4 +1,7 @@
 """The phone line. Twilio turns speech into text and reads the answers out loud."""
+import time
+from concurrent.futures import Future, ThreadPoolExecutor, wait
+from dataclasses import dataclass, field
 from urllib.parse import parse_qsl
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
@@ -8,6 +11,19 @@ from twilio.twiml.voice_response import VoiceResponse
 from . import answer, config, search
 
 GREETING = "Hello, you've reached the automated document assistant. I can't give legal advice."
+WAIT = 8  # seconds per request, since Twilio hangs up after 15
+MAX_WAITS = 6
+KEEP_CALLS = 3600  # seconds
+
+workers = ThreadPoolExecutor(4)
+calls = {}  # call ID -> Call
+
+
+@dataclass
+class Call:
+    job: Future | None = None
+    waits: int = 0
+    started: float = field(default_factory=time.monotonic)
 
 
 def twiml(reply):
@@ -49,6 +65,8 @@ router = APIRouter(dependencies=[Depends(from_twilio)])
 
 @router.post("/voice")
 def start():
+    for sid in [sid for sid, call in calls.copy().items() if time.monotonic() - call.started > KEEP_CALLS]:
+        calls.pop(sid, None)
     reply = VoiceResponse()
     reply.say(GREETING)
     return listen(reply, "What would you like to know?")
@@ -56,8 +74,30 @@ def start():
 
 @router.post("/voice/question")
 def question(request: Request, form: dict = Depends(from_twilio)):
+    """Look for the answer in the background, so a slow one doesn't end the call."""
+    call = calls.setdefault(form.get("CallSid"), Call())
+    call.job, call.waits = workers.submit(find_answer, request.app.state.index, form.get("SpeechResult", "")), 0
     reply = VoiceResponse()
-    result = find_answer(request.app.state.index, form.get("SpeechResult", ""))
+    reply.say("One moment, I'm checking the documents.")
+    reply.redirect("/voice/answer")
+    return twiml(reply)
+
+
+@router.post("/voice/answer")
+def give_answer(form: dict = Depends(from_twilio)):
+    reply = VoiceResponse()
+    call = calls.get(form.get("CallSid"))
+    if not call or not call.job:  # the app was restarted during the call
+        return listen(reply, "Sorry, I lost your question. Could you say it again?")
+    wait([call.job], timeout=WAIT)
+    if not call.job.done():
+        call.waits += 1
+        if call.waits >= MAX_WAITS:
+            return listen(reply, "Sorry, that is taking too long. You can try another question.")
+        reply.say("Still looking.")
+        reply.redirect("/voice/answer")
+        return twiml(reply)
+    result = call.job.result()
     reply.say(result.text)
     if result.citations:
         reply.say(source(result.citations[0]))
