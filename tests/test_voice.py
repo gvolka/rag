@@ -91,3 +91,7 @@ class VoiceTests(unittest.TestCase):
             with self.subTest(words):
                 self.assertIn("<Hangup", self.post("/voice/question", SpeechResult=words).text)
         self.assertNotIn("<Hangup", self.post("/voice/question", SpeechResult="No lease is included, right?").text)
+
+    def test_questions_per_call_are_limited(self):
+        voice.calls["CA1"] = voice.Call(questions=voice.MAX_QUESTIONS)
+        self.assertIn("last question", self.post("/voice/question", SpeechResult="Which law?").text)

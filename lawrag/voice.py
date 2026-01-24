@@ -14,6 +14,7 @@ from . import answer, config, search
 GREETING = "Hello, you've reached the automated document assistant. I can't give legal advice."
 WAIT = 8  # seconds per request, since Twilio hangs up after 15
 MAX_WAITS = 6
+MAX_QUESTIONS = 10  # per call, since every answer costs money
 KEEP_CALLS = 3600  # seconds
 DONE = re.compile(r"(no|nope|no thanks|no thank you|nothing else|that's all|that is all|goodbye|bye)( thanks| thank you| bye| goodbye)?")
 
@@ -25,6 +26,7 @@ calls = {}  # call ID -> Call
 class Call:
     job: Future | None = None
     waits: int = 0
+    questions: int = 0
     started: float = field(default_factory=time.monotonic)
 
 
@@ -91,6 +93,10 @@ def question(request: Request, form: dict = Depends(from_twilio)):
     if DONE.fullmatch(" ".join(re.sub(r"[^a-z' ]", " ", asked.lower()).split())):
         return goodbye(reply)
     call = calls.setdefault(form.get("CallSid"), Call())
+    if call.questions >= MAX_QUESTIONS:
+        reply.say("That was the last question for this call. You can call again to ask more.")
+        return goodbye(reply)
+    call.questions += 1
     call.job, call.waits = workers.submit(find_answer, request.app.state.index, asked), 0
     reply.say("One moment, I'm checking the documents.")
     reply.redirect("/voice/answer")
