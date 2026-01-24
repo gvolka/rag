@@ -79,3 +79,9 @@ class VoiceTests(unittest.TestCase):
         voice.calls["old"] = voice.Call(started=voice.time.monotonic() - voice.KEEP_CALLS - 1)
         self.post("/voice")
         self.assertNotIn("old", voice.calls)
+
+    def test_silence(self):
+        said = self.post("/voice").text
+        self.assertEqual(said.count("<Gather"), 2)
+        self.assertTrue(said.endswith("<Hangup /></Response>"))
+        self.assertIn("catch that", self.post("/voice/question", SpeechResult=" ").text)

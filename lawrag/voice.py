@@ -32,7 +32,14 @@ def twiml(reply):
 
 def listen(reply, prompt):
     """Ask something and send what the caller says to /voice/question."""
-    reply.gather(input="speech", action="/voice/question", speech_timeout="auto", language="en-US").say(prompt)
+    for text in (prompt, "Sorry, I didn't hear anything. What would you like to know?"):
+        reply.gather(input="speech", action="/voice/question", speech_timeout="auto", language="en-US").say(text)
+    return goodbye(reply)
+
+
+def goodbye(reply):
+    reply.say("Goodbye.")
+    reply.hangup()
     return twiml(reply)
 
 
@@ -75,9 +82,12 @@ def start():
 @router.post("/voice/question")
 def question(request: Request, form: dict = Depends(from_twilio)):
     """Look for the answer in the background, so a slow one doesn't end the call."""
-    call = calls.setdefault(form.get("CallSid"), Call())
-    call.job, call.waits = workers.submit(find_answer, request.app.state.index, form.get("SpeechResult", "")), 0
     reply = VoiceResponse()
+    asked = form.get("SpeechResult", "").strip()
+    if not asked:
+        return listen(reply, "Sorry, I didn't catch that. Could you say it again?")
+    call = calls.setdefault(form.get("CallSid"), Call())
+    call.job, call.waits = workers.submit(find_answer, request.app.state.index, asked), 0
     reply.say("One moment, I'm checking the documents.")
     reply.redirect("/voice/answer")
     return twiml(reply)
