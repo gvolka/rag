@@ -14,6 +14,7 @@ from . import answer, config, search
 
 GREETING = "Hello, you've reached the automated document assistant. I can't give legal advice."
 WAIT = 8  # seconds per request, since Twilio hangs up after 15
+VOICE = "Polly.Joanna"
 MAX_WAITS = 6
 MAX_QUESTIONS = 10  # per call, since every answer costs money
 KEEP_CALLS = 3600  # seconds
@@ -41,12 +42,12 @@ def listen(reply, prompt):
     names = ", ".join(doc["title"].replace(" / ", " ") for doc in config.sources())
     for text in (prompt, "Sorry, I didn't hear anything. What would you like to know?"):
         reply.gather(input="speech", action="/voice/question", speech_timeout="auto", language="en-US",
-                     hints=names).say(text)
+                     hints=names).say(text, voice=VOICE)
     return goodbye(reply)
 
 
 def goodbye(reply):
-    reply.say("Goodbye.")
+    reply.say("Goodbye.", voice=VOICE)
     reply.hangup()
     return twiml(reply)
 
@@ -83,7 +84,7 @@ def start():
     for sid in [sid for sid, call in calls.copy().items() if time.monotonic() - call.started > KEEP_CALLS]:
         calls.pop(sid, None)
     reply = VoiceResponse()
-    reply.say(GREETING)
+    reply.say(GREETING, voice=VOICE)
     return listen(reply, "What would you like to know?")
 
 
@@ -98,11 +99,11 @@ def question(request: Request, form: dict = Depends(from_twilio)):
         return goodbye(reply)
     call = calls.setdefault(form.get("CallSid"), Call())
     if call.questions >= MAX_QUESTIONS:
-        reply.say("That was the last question for this call. You can call again to ask more.")
+        reply.say("That was the last question for this call. You can call again to ask more.", voice=VOICE)
         return goodbye(reply)
     call.questions += 1
     call.job, call.waits = workers.submit(find_answer, request.app.state.index, asked), 0
-    reply.say("One moment, I'm checking the documents.")
+    reply.say("One moment, I'm checking the documents.", voice=VOICE)
     reply.redirect("/voice/answer")
     return twiml(reply)
 
@@ -118,7 +119,7 @@ def give_answer(form: dict = Depends(from_twilio)):
         call.waits += 1
         if call.waits >= MAX_WAITS:
             return listen(reply, "Sorry, that is taking too long. You can try another question.")
-        reply.say("Still looking.")
+        reply.say("Still looking.", voice=VOICE)
         reply.redirect("/voice/answer")
         return twiml(reply)
     try:
@@ -126,7 +127,7 @@ def give_answer(form: dict = Depends(from_twilio)):
     except Exception as e:  # the caller hears an apology, the reason goes to the log
         log.error("phone question failed: %s", e)
         return listen(reply, "Sorry, something went wrong. You can try another question.")
-    reply.say(result.text)
+    reply.say(result.text, voice=VOICE)
     if result.citations:
-        reply.say(source(result.citations[0]))
+        reply.say(source(result.citations[0]), voice=VOICE)
     return listen(reply, "Is there anything else?")
