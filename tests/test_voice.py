@@ -95,3 +95,9 @@ class VoiceTests(unittest.TestCase):
     def test_questions_per_call_are_limited(self):
         voice.calls["CA1"] = voice.Call(questions=voice.MAX_QUESTIONS)
         self.assertIn("last question", self.post("/voice/question", SpeechResult="Which law?").text)
+
+    def test_errors_are_not_read_out(self):
+        with self.assertLogs("uvicorn.error", "ERROR"):
+            said = self.ask(FakeClaude(status=401))
+        self.assertIn("something went wrong", said)
+        self.assertNotIn("key", said)

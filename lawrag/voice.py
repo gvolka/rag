@@ -1,4 +1,5 @@
 """The phone line. Twilio turns speech into text and reads the answers out loud."""
+import logging
 import re
 import time
 from concurrent.futures import Future, ThreadPoolExecutor, wait
@@ -18,6 +19,7 @@ MAX_QUESTIONS = 10  # per call, since every answer costs money
 KEEP_CALLS = 3600  # seconds
 DONE = re.compile(r"(no|nope|no thanks|no thank you|nothing else|that's all|that is all|goodbye|bye)( thanks| thank you| bye| goodbye)?")
 
+log = logging.getLogger("uvicorn.error")
 workers = ThreadPoolExecutor(4)
 calls = {}  # call ID -> Call
 
@@ -117,7 +119,11 @@ def give_answer(form: dict = Depends(from_twilio)):
         reply.say("Still looking.")
         reply.redirect("/voice/answer")
         return twiml(reply)
-    result = call.job.result()
+    try:
+        result = call.job.result()
+    except Exception as e:  # the caller hears an apology, the reason goes to the log
+        log.error("phone question failed: %s", e)
+        return listen(reply, "Sorry, something went wrong. You can try another question.")
     reply.say(result.text)
     if result.citations:
         reply.say(source(result.citations[0]))
