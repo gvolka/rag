@@ -85,3 +85,9 @@ class VoiceTests(unittest.TestCase):
         self.assertEqual(said.count("<Gather"), 2)
         self.assertTrue(said.endswith("<Hangup /></Response>"))
         self.assertIn("catch that", self.post("/voice/question", SpeechResult=" ").text)
+
+    def test_saying_goodbye(self):
+        for words in ("No.", "No, thank you.", "That's all, thanks!", "Goodbye"):
+            with self.subTest(words):
+                self.assertIn("<Hangup", self.post("/voice/question", SpeechResult=words).text)
+        self.assertNotIn("<Hangup", self.post("/voice/question", SpeechResult="No lease is included, right?").text)

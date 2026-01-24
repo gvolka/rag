@@ -1,4 +1,5 @@
 """The phone line. Twilio turns speech into text and reads the answers out loud."""
+import re
 import time
 from concurrent.futures import Future, ThreadPoolExecutor, wait
 from dataclasses import dataclass, field
@@ -14,6 +15,7 @@ GREETING = "Hello, you've reached the automated document assistant. I can't give
 WAIT = 8  # seconds per request, since Twilio hangs up after 15
 MAX_WAITS = 6
 KEEP_CALLS = 3600  # seconds
+DONE = re.compile(r"(no|nope|no thanks|no thank you|nothing else|that's all|that is all|goodbye|bye)( thanks| thank you| bye| goodbye)?")
 
 workers = ThreadPoolExecutor(4)
 calls = {}  # call ID -> Call
@@ -86,6 +88,8 @@ def question(request: Request, form: dict = Depends(from_twilio)):
     asked = form.get("SpeechResult", "").strip()
     if not asked:
         return listen(reply, "Sorry, I didn't catch that. Could you say it again?")
+    if DONE.fullmatch(" ".join(re.sub(r"[^a-z' ]", " ", asked.lower()).split())):
+        return goodbye(reply)
     call = calls.setdefault(form.get("CallSid"), Call())
     call.job, call.waits = workers.submit(find_answer, request.app.state.index, asked), 0
     reply.say("One moment, I'm checking the documents.")
