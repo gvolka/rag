@@ -44,7 +44,7 @@ question ─► similar meaning (dense) ─┐       │
 | Answers | Claude Haiku 4.5, with its built-in citations |
 | Evals | Ragas, and a search comparison |
 
-Search runs on your computer. Only the question and the 8 passages found are sent to Anthropic.
+Search runs on your computer. Only the question and the 8 passages found are sent to Anthropic. On phone calls, Twilio also handles the audio and the answer.
 
 ## Commands
 
@@ -64,6 +64,20 @@ Run each one as `.venv\Scripts\python -m lawrag <command>`:
 `search` and `ask` also take `--type contract`, `--type opinion`, `--document <id>` and `--mode`.
 
 Close the web app before using the other commands, since the local index can only be open once.
+
+## Phone line
+
+Callers can ask questions by phone. Twilio turns their speech into text and reads the answer out, with the document and page it came from. It is off until you set it up:
+
+1. Get a phone number with voice from [Twilio](https://www.twilio.com).
+2. Start a tunnel to port 8000, such as `ngrok http 8000`, so Twilio can reach the app.
+3. In `.env`, set `PUBLIC_URL` to the tunnel's `https` address and `TWILIO_AUTH_TOKEN` to the token from the Twilio console.
+4. Run `serve`. It prints the address Twilio should call.
+5. In the Twilio console, open your number and set "A call comes in" to that address, as a webhook with HTTP POST.
+
+Only `/voice` can be reached through the tunnel, and only with Twilio's signature. The web app refuses outside addresses, so don't let the tunnel rewrite the host header.
+
+A call can have 10 questions. Twilio and Anthropic both charge for use.
 
 ## Evals
 
@@ -120,10 +134,13 @@ All optional, in `.env`:
 | `ANSWER_MODEL` | `claude-haiku-4-5` | Claude model that answers |
 | `JUDGE_MODEL` | `claude-haiku-4-5` | Claude model that grades answers |
 | `QDRANT_URL` | | Use a Qdrant server instead of the local folder |
+| `TWILIO_AUTH_TOKEN` | | Checks that calls come from Twilio |
+| `PUBLIC_URL` | | Where Twilio reaches the app |
 
 ## Limits
 
 - Each question stands alone. It doesn't remember earlier ones.
+- Anyone who knows the phone number can ask about every document.
 - There are no user accounts. A real firm would need to control who can see which client's files.
 
 ## Tests
