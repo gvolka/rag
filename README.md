@@ -1,10 +1,10 @@
-# lawrag
+# RAG pipeline
 
-Ask questions about a law firm's documents and get answers with sources. A demo RAG pipeline with hybrid search, reranking and evals, running on 10 real legal documents.
+Ask questions about your PDF documents and get answers with sources. A demo RAG pipeline with hybrid search, reranking, evals and a phone line, running on 10 sample documents.
 
 Clicking a source opens the exact paragraph, and links to that page of the PDF. If the documents don't contain the answer, Claude is told to say so.
 
-This is a demo with public documents. It is not legal advice.
+This is a demo with public documents. Check every answer against its source.
 
 ## Setup
 
@@ -81,7 +81,7 @@ A call can have 10 questions. Twilio and Anthropic both charge for use.
 
 ## Evals
 
-There are 36 questions in `evals/questions.json`: 24 about contracts, 6 about court opinions, and 6 that the documents can't answer. Contract answers follow the lawyers' labels in the CUAD dataset. About half the questions avoid the document's own wording.
+There are 36 questions in `evals/questions.json`: 24 about the agreements, 6 about the published opinions, and 6 that the documents can't answer. Answers about the agreements follow the expert labels in the CUAD dataset. About half the questions avoid the document's own wording.
 
 ### Search
 
@@ -114,12 +114,12 @@ How often the passage with the answer is in the top 1, 3 or 8, for the 30 questi
 
 These haven't been run yet, because they need a key. Every answer and score is saved to `data/eval.json`. Claude Haiku is also the judge by default, which can be lenient on its own answers. Set `JUDGE_MODEL` in `.env` to use a stronger one.
 
-## Documents
+## Sample documents
 
 | Documents | Source | Licence |
 |---|---|---|
-| 7 contracts | [CUAD v1](https://zenodo.org/records/4595826) by The Atticus Project, from public SEC filings | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
-| 3 court opinions | [US Supreme Court](https://www.supremecourt.gov/opinions/slipopinion/23) | Public domain |
+| 7 business agreements | [CUAD v1](https://zenodo.org/records/4595826) by The Atticus Project, from public SEC filings | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| 3 published opinions | [US Supreme Court](https://www.supremecourt.gov/opinions/slipopinion/23) | Public domain |
 
 Each file's source is in `documents/sources.json`. The companies named have no link to this project.
 
@@ -141,7 +141,7 @@ All optional, in `.env`:
 
 - Each question stands alone. It doesn't remember earlier ones.
 - Anyone who knows the phone number can ask about every document.
-- There are no user accounts. A real firm would need to control who can see which client's files.
+- There are no user accounts. For real use, you would need to control who can see which documents.
 
 ## Tests
 
